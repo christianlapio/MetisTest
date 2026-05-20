@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Metis Personality Assessment</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600&family=DM+Sans:wght@300;400;500;700&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #fffce5; --accent: #636B2F; --accent-light: #8a9440; --accent-hex: #B26E43;
+    --card-bg: #f5f0d8; --text: #2a2a1e; --text-muted: #7a7660; --radius: 12px;
+  }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+
+  /* LANG SWITCHER */
+  .lang-switcher {
+    position: fixed; top: 14px; right: 16px; z-index: 999;
+    display: flex; gap: 4px;
+    background: rgba(255,252,229,0.95); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    border: 1px solid rgba(99,107,47,0.2); border-radius: 100px; padding: 3px;
+  }
+  .lang-btn {
+    display: flex; align-items: center; gap: 5px; padding: 5px 11px;
+    border: none; background: transparent; border-radius: 100px; cursor: pointer;
+    font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500;
+    color: var(--text-muted); transition: all 0.18s;
+  }
+  .lang-btn.active { background: var(--accent); color: #fffce5; }
+  .lang-btn .flag { font-size: 15px; }
+
+  /* SCREENS */
+  .screen { display: none; min-height: 100vh; }
+  .screen.active { display: flex; flex-direction: column; }
+
+  /* WELCOME */
+  #welcome-screen { align-items: center; justify-content: center; padding: 40px 24px; text-align: center; min-height: 100vh; }
+  .welcome-inner { max-width: 560px; }
+  .welcome-eyebrow { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); margin-bottom: 28px; font-weight: 500; }
+  .welcome-title { font-family: 'Playfair Display', Georgia, serif; font-size: clamp(36px, 6vw, 58px); font-weight: 500; line-height: 1.12; color: var(--text); margin-bottom: 24px; letter-spacing: -0.02em; }
+  .welcome-subtitle { font-size: 16px; line-height: 1.7; color: var(--text-muted); margin-bottom: 48px; font-weight: 300; }
+  .welcome-meta { display: flex; gap: 32px; justify-content: center; margin-bottom: 48px; flex-wrap: wrap; }
+  .meta-item { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .meta-num { font-family: 'Playfair Display', serif; font-size: 28px; color: var(--accent); font-weight: 400; }
+  .meta-label { font-size: 11px; color: var(--text-muted); letter-spacing: 0.1em; text-transform: uppercase; }
+
+  /* GLOBAL BUTTONS */
+  .btn-primary { background: var(--accent); color: #fffce5; border: none; padding: 16px 48px; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 500; border-radius: 100px; cursor: pointer; letter-spacing: 0.04em; transition: background 0.2s, transform 0.15s; }
+  .btn-primary:hover { background: var(--accent-light); transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+
+  /* QUESTIONS DISPLAY SYSTEM */
+  .progress-bar-wrap { position: -webkit-sticky; position: sticky; top: 0; z-index: 100; background: var(--bg); padding: 16px 24px 12px; border-bottom: 1px solid rgba(99,107,47,0.1); }
+  .progress-track { height: 4px; background: rgba(99,107,47,0.15); border-radius: 2px; overflow: hidden; margin-bottom: 10px; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.4s ease; width: 0%; }
+  .progress-label { font-size: 12px; color: var(--text-muted); letter-spacing: 0.04em; }
+  .questions-inner { max-width: 720px; margin: 0 auto; padding: 32px 24px 120px; }
+  .section-badge { display: inline-block; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); background: rgba(99,107,47,0.1); padding: 4px 12px; border-radius: 100px; margin-bottom: 28px; font-weight: 500; }
+  .question-block { margin-bottom: 36px; }
+  .question-num { font-size: 11px; color: var(--text-muted); margin-bottom: 6px; letter-spacing: 0.04em; }
+  .question-text { font-size: 15px; line-height: 1.6; font-weight: 400; color: var(--text); margin-bottom: 14px; }
+  .response-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .resp-btn { flex: 1; min-width: 0; padding: 10px 6px; background: rgba(99,107,47,0.06); border: 1.5px solid transparent; border-radius: 8px; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 11px; font-weight: 400; color: var(--text-muted); text-align: center; line-height: 1.3; transition: all 0.15s; }
+  .resp-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .resp-btn.selected { background: var(--accent); color: #fffce5; border-color: var(--accent); }
+  .resp-val { display: block; font-size: 16px; font-weight: 500; margin-bottom: 3px; }
+  .page-nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg); border-top: 1px solid rgba(99,107,47,0.1); padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; z-index: 100; }
+  .btn-back { background: transparent; border: 1.5px solid rgba(99,107,47,0.3); color: var(--text-muted); padding: 12px 24px; border-radius: 100px; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; display: flex; align-items: center; gap: 7px; transition: all 0.18s; }
+  .btn-back:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-back.hidden { visibility: hidden; pointer-events: none; }
+  
+  /* --- BIPOLAR MASTER OVERVIEW CHART CARD --- */
+  .master-chart-card { background: var(--card-bg); border-radius: var(--radius); box-shadow: 0 3px 14px rgba(0,0,0,.04); padding: 24px 20px; margin-bottom: 48px; border: 1px solid rgba(0,0,0,0.02); }
+  .chart-legend { display: flex; gap: 16px; margin-bottom: 24px; justify-content: center; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 10px; color: var(--text-muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+  .legend-circle { width: 8px; height: 8px; border-radius: 50%; }
+  .b5-color { background: var(--accent); }
+  .hex-color { background: var(--accent-hex); }
+
+  .master-row { display: grid; grid-template-columns: 140px 1fr 140px; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .master-row:last-child { margin-bottom: 0; }
+  .master-label { font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-muted); line-height: 1.2; }
+  .master-label.left { text-align: right; }
+  .master-label.right { text-align: left; }
+  .master-label.active-b5 { color: var(--accent); font-weight: 700; }
+  .master-label.active-hex { color: var(--accent-hex); font-weight: 700; }
+  
+  .master-track-container { position: relative; height: 12px; display: flex; align-items: center; }
+  .master-track { position: absolute; left: 0; right: 0; height: 4px; background: rgba(0,0,0,0.04); border-radius: 10px; }
+  .master-midline { position: absolute; left: 50%; width: 1px; height: 12px; background: rgba(0,0,0,0.12); transform: translateX(-50%); z-index: 2; }
+  .master-fill { position: absolute; height: 4px; border-radius: 10px; z-index: 1; }
+  .row-b5 .master-fill { background: var(--accent); }
+  .row-hex .master-fill { background: var(--accent-hex); }
+  .master-dot { position: absolute; width: 8px; height: 8px; border-radius: 50%; transform: translateX(-50%); z-index: 3; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+  .row-b5 .master-dot { background: var(--accent); }
+  .row-hex .master-dot { background: var(--accent-hex); }
+
+  /* --- BIPOLAR DETAILED CARD DOMAIN MODULES --- */
+  .bipolar-card { background: var(--card-bg); border-radius: var(--radius); box-shadow: 0 3px 14px rgba(0,0,0,.04); padding: 24px 20px; margin-bottom: 24px; border: 1px solid rgba(0,0,0,0.02); }
+  .bp-header { display: flex; justify-content: space-between; font-size: 11px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 14px; color: var(--text-muted); }
+  .bp-trait-left { width: 45%; text-align: left; }
+  .bp-trait-right { width: 45%; text-align: right; }
+  .b5-theme .active-side { color: var(--accent); font-weight: 700; }
+  .hex-theme .active-side { color: var(--accent-hex); font-weight: 700; }
+
+  .bp-track-wrapper { position: relative; height: 16px; margin-bottom: 22px; display: flex; align-items: center; }
+  .bp-track { position: absolute; left: 0; right: 0; height: 6px; background: rgba(0,0,0,0.05); border-radius: 100px; }
+  .bp-center-line { position: absolute; left: 50%; width: 2px; height: 14px; background: rgba(0,0,0,0.15); transform: translateX(-50%); z-index: 2; }
+  .bp-fill { position: absolute; height: 6px; border-radius: 100px; z-index: 1; }
+  .b5-theme .bp-fill { background: var(--accent); }
+  .hex-theme .bp-fill { background: var(--accent-hex); }
+  .bp-badge { position: absolute; width: 22px; height: 22px; border-radius: 50%; color: #fffce5; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; transform: translateX(-50%); z-index: 3; box-shadow: 0 2px 6px rgba(0,0,0,0.15); }
+  .b5-theme .bp-badge { background: var(--accent); }
+  .hex-theme .bp-badge { background: var(--accent-hex); }
+
+  .bp-insight-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding-top: 18px; border-top: 1px solid rgba(99,107,47,0.08); margin-bottom: 18px; }
+  .insight-block { font-size: 13px; line-height: 1.6; color: #6e6a54; }
+  .insight-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .b5-theme .insight-title-grow { color: var(--accent); }
+  .hex-theme .insight-title-grow { color: var(--accent-hex); }
+  .insight-title-warn { color: #b35959; }
+
+  .growth-experiment-box { background: rgba(0,0,0,0.02); border-left: 3px solid var(--text-muted); padding: 12px 16px; border-radius: 0 8px 8px 0; font-size: 12.5px; line-height: 1.6; color: #5c5843; }
+  .b5-theme .growth-experiment-box { border-left-color: var(--accent); background: rgba(99,107,47,0.03); }
+  .hex-theme .growth-experiment-box { border-left-color: var(--accent-hex); background: rgba(178,110,67,0.03); }
+  .experiment-lbl { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; color: var(--text); }
+
+  .instrument-header-divider { font-family: 'Playfair Display', serif; font-size: 18px; font-weight: 500; margin: 40px 0 16px 0; padding-bottom: 6px; border-bottom: 1px solid rgba(0,0,0,0.06); color: #4a4a35; }
+
+  /* RESULTS LAYOUT STRUCT */
+  #results-screen { display: none; flex-direction: column; }
+  #results-screen.active { display: flex; }
+  .results-header { background: var(--accent); color: var(--bg); padding: 60px 24px 48px; text-align: center; }
+  .results-header-eyebrow { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0.7; margin-bottom: 16px; }
+  .results-header-title { font-family: 'Playfair Display', serif; font-size: clamp(28px, 5vw, 44px); font-weight: 500; letter-spacing: -0.02em; }
+  .results-inner { max-width: 760px; margin: 0 auto; padding: 48px 24px 80px; width: 100%; }
+  .results-section-title { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 500; color: var(--text); margin-bottom: 8px; }
+  .results-section-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 28px; line-height: 1.6; }
+  
+  .facets-toggle { display: flex; align-items: center; gap: 6px; padding: 12px 0 0 0; cursor: pointer; font-size: 12px; color: var(--text-muted); letter-spacing: 0.06em; text-transform: uppercase; border-top: 1px solid rgba(0,0,0,0.04); font-weight: 500; margin-top: 14px; }
+  .facets-toggle svg { transition: transform 0.2s; }
+  .facets-toggle.open svg { transform: rotate(180deg); }
+  .facets-panel { display: none; padding: 16px 4px 4px; }
+  .facets-panel.open { display: block; }
+  .facet-row { margin-bottom: 14px; }
+  .facet-row:last-child { margin-bottom: 0; }
+  .facet-label-row { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; color: var(--text-muted); }
+  .facet-score-label { font-weight: 500; }
+  .b5-theme .facet-score-label { color: var(--accent); }
+  .hex-theme .facet-score-label { color: var(--accent-hex); }
+  .facet-track { height: 3px; background: rgba(0,0,0,0.05); border-radius: 2px; overflow: hidden; }
+  .facet-fill { height: 100%; border-radius: 2px; }
+  .b5-theme .facet-fill { background: var(--accent-light); }
+  .hex-theme .facet-fill { background: var(--accent-hex); opacity: 0.8; }
+
+  .work-style-card { background: var(--accent); color: var(--bg); border-radius: var(--radius); box-shadow: 0 4px 20px rgba(99,107,47,0.25); padding: 36px 32px; margin-bottom: 32px; }
+  .work-style-label { font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0.65; margin-bottom: 14px; }
+  .work-style-title { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 500; margin-bottom: 20px; letter-spacing: -0.01em; }
+  .work-style-text { font-size: 15px; line-height: 1.8; opacity: 0.9; font-weight: 300; }
+  
+  .pdf-wrap { text-align: center; margin-top: 32px; }
+  .btn-pdf { background: var(--card-bg); border: 1.5px solid rgba(99,107,47,0.25); color: var(--accent); padding: 14px 32px; border-radius: 100px; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s; }
+  .btn-pdf:hover { background: var(--accent); color: #fffce5; border-color: var(--accent); }
+  .btn-pdf:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-pdf svg { flex-shrink: 0; }
+  .retake-wrap { text-align: center; margin-top: 48px; }
+  .btn-outline { background: transparent; border: 1.5px solid var(--accent); color: var(--accent); padding: 12px 36px; border-radius: 100px; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; transition: all 0.2s; }
+  .btn-outline:hover { background: var(--accent); color: var(--bg); }
+  .fade-in { -webkit-animation: fadeIn 0.35s ease; animation: fadeIn 0.35s ease; }
+  @-webkit-keyframes fadeIn { from { opacity: 0; -webkit-transform: translateY(8px); transform: translateY(8px); } to { opacity: 1; -webkit-transform: translateY(0); transform: translateY(0); } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  
+  @media (max-width: 620px) {
+    .master-row { grid-template-columns: 1fr; gap: 4px; margin-bottom: 18px; text-align: center; }
+    .master-label.left { text-align: center; }
+    .master-track-container { margin: 6px 0; }
+    .bp-insight-grid { grid-template-columns: 1fr; gap: 16px; }
+    .resp-btn { min-width: calc(20% - 6px); padding: 8px 2px; font-size: 10px; }
+    .resp-val { font-size: 14px; }
+    .welcome-meta { gap: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="lang-switcher" id="lang-switcher">
+  <button class="lang-btn active" id="btn-en" onclick="setLang('en')"><span class="flag">🇬🇧</span> EN</button>
+  <button class="lang-btn" id="btn-it" onclick="setLang('it')"><span class="flag">🇮🇹</span> IT</button>
+</div>
+
+<div id="welcome-screen" class="screen active">
+  <div class="welcome-inner fade-in">
+    <p class="welcome-eyebrow" id="welcome-eyebrow">Metis · Personality Assessment</p>
+    <h1 class="welcome-title" id="welcome-title">Discover how you work.</h1>
+    <p class="welcome-subtitle" id="welcome-subtitle">This 10-minute assessment measures your personality across core workplace scales using public-domain instruments. There are no right or wrong answers — respond honestly based on how you generally are.</p>
+    <div class="welcome-meta">
+      <div class="meta-item"><span class="meta-num">100</span><span class="meta-label" id="meta-questions">Questions</span></div>
+      <div class="meta-item"><span class="meta-num">6</span><span class="meta-label" id="meta-dimensions">Factors</span></div>
+      <div class="meta-item"><span class="meta-num">~10</span><span class="meta-label" id="meta-minutes">Minutes</span></div>
+    </div>
+    <button class="btn-primary" id="start-btn" onclick="startAssessment()">Start assessment</button>
+  </div>
+</div>
+
+<div id="questions-screen" class="screen">
+  <div class="progress-bar-wrap">
+    <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+    <span class="progress-label" id="progress-label">Question 1 of 100</span>
+  </div>
+  <div class="questions-inner" id="questions-inner"></div>
+  <div class="page-nav">
+    <button class="btn-back hidden" id="back-btn" onclick="prevPage()">
+      <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M9 2L4 7l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span id="back-btn-label">Back</span>
+    </button>
+    <button class="btn-primary" id="next-btn" disabled onclick="nextPage()">Next</button>
+  </div>
+</div>
+
+<div id="results-screen" class="screen">
+  <div class="results-header">
+    <p class="results-header-eyebrow" id="results-eyebrow">Metis · Your Results</p>
+    <h1 class="results-header-title" id="results-title">Your personality profile</h1>
+  </div>
+  <div class="results-inner">
+    
+    <div class="master-chart-card">
+      <div class="results-section-title" id="chart-section-title">Overview Dashboard</div>
+      <p class="results-section-sub" id="chart-section-sub">All core dimensions mapped dynamically against explicit behavioral polarities.</p>
+      <div class="chart-legend">
+        <div class="legend-item"><span class="legend-circle b5-color"></span><span id="legend-b5">Big 5 Scales</span></div>
+        <div class="legend-item"><span class="legend-circle hex-color"></span><span id="legend-hex">Integrity Matrix</span></div>
+      </div>
+      <div id="master-bipolar-grid"></div>
+    </div>
+    
+    <div class="work-style-card">
+      <p class="work-style-label" id="ws-label">Synthesis</p>
+      <h2 class="work-style-title" id="ws-title">Your work style</h2>
+      <p class="work-style-text" id="work-style-text"></p>
+    </div>
+
+    <div class="results-section-title" id="breakdown-title">Domain breakdown</div>
+    <p class="results-section-sub" id="breakdown-sub">Expand each dimension to see facet-level scores.</p>
+    <div id="domain-cards"></div>
+    
+    <div class="pdf-wrap">
+      <button class="btn-pdf" id="pdf-btn" onclick="downloadPDF()">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 2h6l3 3v9a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M10 2v3h3M5.5 9.5h5M5.5 11.5h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span id="pdf-btn-label">Download PDF report</span>
+      </button>
+    </div>
+    <div class="retake-wrap"><button class="btn-outline" id="retake-btn" onclick="retake()">Retake assessment</button></div>
+  </div>
+</div>
+
+<script>
+// ── LANGUAGE STRINGS ──────────────────────────────────────────────────────────
+let currentLang = 'en';
+let assessmentStarted = false;
+const PAGE_SIZE = 10;
+
+const UI = {
+  en: {
+    eyebrow:'Metis · Personality Assessment',
+    title:'Discover how you work.',
+    subtitle:'This 10-minute assessment measures your personality across core workplace scales using public-domain instruments. There are no right or wrong answers — respond honestly based on how you generally are.',
+    metaQ:'Questions', metaD:'Scales', metaM:'Minutes',
+    startBtn:'Start assessment',
+    progressLabel:(c,t)=>`Question ${c} of ${t}`,
+    nextBtn:'Next', seeResults:'See my results',
+    b5Badge:(a,b)=>`Big 5 Inventory (IPIP) · Questions ${a}–${b}`,
+    hexBadge:(a,b)=>`Integrity & Validation Matrix · Questions ${a}–${b}`,
+    facetsBtn:'Facets',
+    resultsEyebrow:'Metis · Your Results', resultsTitle:'Your personality profile',
+    chartTitle:'Overview Dashboard', chartSub:'All dimensions mapped dynamically against explicit behavioral polarities.',
+    breakdownTitle:'Deep Dive & Development Areas', breakdownSub:'Targeted toolkits mapping your behaviors directly to strategic growth protocols.',
+    wsLabel:'Synthesis', wsTitle:'Your work style', retakeBtn:'Retake assessment',
+    backBtn:'Back', pdfBtn:'Download PDF report', pdfGenerating:'Generating PDF…',
+    bandLow:'Low', bandMid:'Moderate', bandHigh:'High',
+    assetLbl:'🚀 Your Core Asset', frictionLbl:'⚠️ Growth Friction Point', experimentLbl:'🌱 Self-Guided Experiment',
+    b5Scale:['Very Inaccurate','Moderately Inaccurate','Neither','Moderately Accurate','Very Accurate'],
+    hexScale:['Very Inaccurate','Moderately Inaccurate','Neither','Moderately Accurate','Very Accurate'],
+    b5InstrumentBadge:'Big 5 Assessment Dimensions', hexInstrumentBadge:'Integrity Matrix Dimensions',
+    legendB5:'Big 5 Scales', legendHex:'Integrity Matrix',
+    polarities: {
+      O: {left: "Pragmatic / Grounded", right: "Exploratory / Curious"},
+      C: {left: "Adaptive / Fluid", right: "Organized / Disciplined"},
+      E: {left: "Reflective / Introverted", right: "Collaborative / Outgoing"},
+      N: {left: "Resilient / Calm", right: "Reactive / Sensitive"},
+      A: {left: "Competitive / Direct", right: "Empathetic / Harmonious"},
+      H: {left: "Strategic / Status-Driven", right: "Egalitarian / Transparent"}
+    },
+    insights: {
+      O: {asset: "You identify abstract design connections standard frameworks overlook.", friction: "You may run after creative novelties before testing simple, standard tools.", experiment: "Force yourself to verify the conventional baseline loop first before proposing updates."},
+      C: {asset: "You manage meticulous implementation metrics and maintain high target precision.", friction: "Vulnerable to parsing locks or friction freezes when requests sit unclear.", experiment: "When project documentation drops poorly formatted, spend 10 minutes testing an 80% draft loop."},
+      E: {asset: "You generate group momentum easily in fast collaborative sync settings.", friction: "Extended isolation or text-only deep execution windows can stall out your drive.", experiment: "Timebox single-execution blocks strictly to 90 minutes, then sync briefly."},
+      N: {asset: "You maintain excellent structural calm under high pressure.", friction: "You can accidentally downplay valid urgency signals raised by anxious peers.", experiment: "When teams flag risks, match their validation pace before serving solutions."},
+      A: {asset: "You cultivate flawless psychological alignment across cross-functional matrices.", friction: "You might withhold or soften direct performance adjustments to bypass tension.", experiment: "Deliver critical functional feedback directly inside the initial 45 seconds of meetings."},
+      H: {asset: "You build authentic trust because you reject manipulative political games.", friction: "In highly political spaces, your open baseline leaves you open to manipulation.", experiment: "Back key alignments with direct follow-up logs detailing clear responsibilities."}
+    },
+    domainLabels:{O:'Openness to Experience',C:'Conscientiousness',E:'Extraversion',N:'Stress Resilience',A:'Collaboration / Agreeableness',H:'Integrity & Compliance'},
+    b5Instrument:'Big 5 Profile Framework', hexInstrument:'Integrity Matrix Framework',
+    facetLabels:{
+      O:['Imagination','Artistic Interests','Intellect','Openness to Change'],
+      C:['Orderliness','Dutifulness','Achievement Striving','Self-Discipline'],
+      E:['Friendliness','Assertiveness','Activity Level','Cheerfulness'],
+      N:['Anxiety','Anger/Hostility','Depression','Vulnerability to Stress'],
+      A:['Trust','Altruism','Cooperation','Sympathy'],
+      H:['Sincerity','Fairness','Greed-Avoidance','Modesty']
+    }
+  },
+  it: {
+    eyebrow:'Metis · Valutazione della Personalità',
+    title:'Scopri come lavori.',
+    subtitle:'Questo test di 10 minuti misura la tua personalità su scale aziendali fondamentali utilizzando strumenti di dominio pubblico. Non ci sono risposte giuste o sbagliate — rispondi onestamente in base a come sei generalmente.',
+    metaQ:'Domande', metaD:'Scale', metaM:'Minuti',
+    startBtn:'Inizia il test',
+    progressLabel:(c,t)=>`Domanda ${c} di ${t}`,
+    nextBtn:'Avanti', seeResults:'Vedi i risultati',
+    b5Badge:(a,b)=>`Inventario Big 5 (IPIP) · Domande ${a}–${b}`,
+    hexBadge:(a,b)=>`Matrice di Integrità e Validazione · Domande ${a}–${b}`,
+    facetsBtn:'Sfaccettature',
+    resultsEyebrow:'Metis · I Tuoi Risultati', resultsTitle:'Il tuo profilo di personalità',
+    chartTitle:'Pannello di Controllo Panoramico', chartSub:'Tutte le dimensioni core mappate rispetto alle polarità operative.',
+    breakdownTitle:'Analisi Dettagliata e Aree di Sviluppo', breakdownSub:'Strumenti mirati che mappano i tuoi comportamenti direttamente sui protocolli di crescita strategica.',
+    wsLabel:'Sintesi', wsTitle:'Il tuo stile di lavoro', retakeBtn:'Ripeti il test',
+    backBtn:'Indietro', pdfBtn:'Scarica report PDF', pdfGenerating:'Generazione PDF…',
+    bandLow:'Basso', bandMid:'Moderato', bandHigh:'Alto',
+    assetLbl:'🚀 Il Tuo Asset Principale', frictionLbl:'⚠️ Punto di Attrito di Crescita', experimentLbl:'🌱 Esperimento Guidato Autonomo',
+    b5Scale:['Molto Inaccurato','Abbastanza Inaccurato','Neutro','Abbastanza Accurato','Molto Accurato'],
+    hexScale:['Molto Inaccurato','Abbastanza Inaccurato','Neutro','Abbastanza Accurato','Molto Accurato'],
+    b5InstrumentBadge:'Dimensioni Valutazione Big 5', hexInstrumentBadge:'Dimensioni Matrice di Integrità',
+    legendB5:'Scale Big 5', legendHex:'Matrice di Integrità',
+    polarities: {
+      O: {left: "Pratico / Concreto", right: "Esplorativo / Curioso"},
+      C: {left: "Adattivo / Fluido", right: "Organizzato / Disciplinato"},
+      E: {left: "Riflessivo / Introverso", right: "Collaborativo / Estroverso"},
+      N: {left: "Resiliente / Calmo", right: "Reattivo / Sensibile"},
+      A: {left: "Competitivo / Diretto", right: "Empatico / Armonioso"},
+      H: {left: "Strategico / Orientato allo Status", right: "Egualitario / Trasparente"}
+    },
+    insights: {
+      O: {asset: "Identifichi connessioni di design astratte che i workflow standard trascurano.", friction: "Potresti rincorrere novità creative prima di testare strumenti semplici e standard.", experiment: "Forzati a verificare prima il ciclo di base convenzionale prima di proporre aggiornamenti."},
+      C: {asset: "Gestisci metriche di implementazione meticolose e mantieni un'elevata precisione dei target.", friction: "Vulnerable a blocchi di analisi quando le richieste non sono chiare.", experiment: "Quando la documentazione di progetto arriva formattata male, spendi 10 minuti per testare una bozza all'80%."},
+      E: {asset: "Sintetizzi facilmente la velocità delle dinamiche di gruppo nei sync di team.", friction: "Finestre prolungate di isolamento o esecuzione profonda solo testuale possono frenare la tua spinta.", experiment: "Limita i blocchi di esecuzione singola a 90 minuti, poi fai un breve allineamento."},
+      N: {asset: "Mantieni un eccellente calmo strutturale sotto forte pressione.", friction: "Puoi accidentalmente minimizzare i segnali di urgenza validi sollevati da colleghi ansiosi.", experiment: "Quando i team segnalano rischi, valida le loro preoccupazioni prima di proporre soluzioni."},
+      A: {asset: "Coltivi un perfetto allineamento psicologico all'interno di matrici cross-funzionali.", friction: "Potresti trattenere o ammorbidire i feedback correttivi diretti per evitare tensioni.", experiment: "Fornisci feedback critici e funzionali direttamente nei primi 45 secondi delle riunioni."},
+      H: {asset: "Costruisci una fiducia autentica perché rifiuti i giochi politici manipolatori.", friction: "In spazi altamente politici, la tua trasparenza di base ti lascia esposto a manipolazioni.", experiment: "Fissa gli allineamenti chiave con log di tracciamento scritti che dettagliano le responsabilità."}
+    },
+    domainLabels:{O:'Apertura all\'Esperienza',C:'Coscienziosità',E:'Estroversione',N:'Resilienza allo Stress',A:'Collaborazione / Gradevolezza',H:'Integrità e Conformità'},
+    b5Instrument:'Quadro di Valutazione Big 5', hexInstrument:'Quadro della Matrice di Integrità',
+    facetLabels:{
+      O:['Immaginazione','Interessi Artistici','Intelletto','Apertura al Cambiamento'],
+      C:['Ordine','Affidabilità','Ricerca di Successo','Autodisciplina'],
+      E:['Amichevolezza','Assertività','Dinamismo','Allegria'],
+      N:['Ansia','Rabbia/Ostilità','Depressione','Vulnerabilità allo Stress'],
+      A:['Fiducia','Altruismo','Cooperazione','Compassione'],
+      H:['Sincerità','Equità','Evitamento dell\'Avidità','Modestia']
+    }
+  }
+};
+
+// ── UNIFIED AUTHENTIC 100-ITEM PUBLIC DOMAIN IPIP DATASET SOURCE ──────────────
+const MASTER_QUESTIONS = [
+  {id:1,   text:"Have a vivid imagination.",                          dimension:"O", facet:1, keyed:"positive"},
+  {id:2,   text:"Enjoy wild flights of fantasy.",                     dimension:"O", facet:1, keyed:"positive"},
+  {id:3,   text:"Seldom daydream.",                                   dimension:"O", facet:1, keyed:"negative"},
+  {id:4,   text:"Do not have a good imagination.",                    dimension:"O", facet:1, keyed:"negative"},
+  {id:5,   text:"Believe in the importance of art.",                  dimension:"O", facet:2, keyed:"positive"},
+  {id:6,   text:"See beauty in things that others might not notice.", dimension:"O", facet:2, keyed:"positive"},
+  {id:7,   text:"Do not like poetry.",                                dimension:"O", facet:2, keyed:"negative"},
+  {id:8,   text:"Do not enjoy going to art museums.",                 dimension:"O", facet:2, keyed:"negative"},
+  {id:9,   text:"Can handle a lot of information.",                   dimension:"O", facet:3, keyed:"positive"},
+  {id:10,  text:"Love to read challenging material.",                 dimension:"O", facet:3, keyed:"positive"},
+  {id:11,  text:"Am not interested in abstract ideas.",               dimension:"O", facet:3, keyed:"negative"},
+  {id:12,  text:"Have difficulty understanding abstract ideas.",      dimension:"O", facet:3, keyed:"negative"},
+  {id:13,  text:"Prefer variety to routine.",                         dimension:"O", facet:4, keyed:"positive"},
+  {id:14,  text:"Interested in many different things.",               dimension:"O", facet:4, keyed:"positive"},
+  {id:15,  text:"Prefer to stick with things that I know.",           dimension:"O", facet:4, keyed:"negative"},
+  {id:16,  text:"Dislike changes.",                                   dimension:"O", facet:4, keyed:"negative"},
+  
+  {id:17,  text:"Like order.",                                        dimension:"C", facet:1, keyed:"positive"},
+  {id:18,  text:"Like to tidy up.",                                   dimension:"C", facet:1, keyed:"positive"},
+  {id:19,  text:"Leave my belongings around.",                        dimension:"C", facet:1, keyed:"negative"},
+  {id:20,  text:"Leave a mess in my room.",                           dimension:"C", facet:1, keyed:"negative"},
+  {id:21,  text:"Keep my promises.",                                  dimension:"C", facet:2, keyed:"positive"},
+  {id:22,  text:"Tell the truth.",                                    dimension:"C", facet:2, keyed:"positive"},
+  {id:23,  text:"Break rules.",                                       dimension:"C", facet:2, keyed:"negative"},
+  {id:24,  text:"Get back at people.",                                dimension:"C", facet:2, keyed:"negative"},
+  {id:25,  text:"Go straight for the goal.",                          dimension:"C", facet:3, keyed:"positive"},
+  {id:26,  text:"Work hard.",                                         dimension:"C", facet:3, keyed:"positive"},
+  {id:27,  text:"Do just enough work to get by.",                     dimension:"C", facet:3, keyed:"negative"},
+  {id:28,  text:"Put little effort into my work.",                    dimension:"C", facet:3, keyed:"negative"},
+  {id:29,  text:"Get to work at once.",                               dimension:"C", facet:4, keyed:"positive"},
+  {id:30,  text:"Am always prepared.",                                dimension:"C", facet:4, keyed:"positive"},
+  {id:31,  text:"Find it difficult to get down to work.",             dimension:"C", facet:4, keyed:"negative"},
+  {id:32,  text:"Postpone decisions.",                                dimension:"C", facet:4, keyed:"negative"},
+
+  {id:33,  text:"Make friends easily.",                               dimension:"E", facet:1, keyed:"positive"},
+  {id:34,  text:"Feel comfortable around people.",                    dimension:"E", facet:1, keyed:"positive"},
+  {id:35,  text:"Have little to say.",                                dimension:"E", facet:1, keyed:"negative"},
+  {id:36,  text:"Keep in the background.",                            dimension:"E", facet:1, keyed:"negative"},
+  {id:37,  text:"Take charge.",                                       dimension:"E", facet:2, keyed:"positive"},
+  {id:38,  text:"Try to lead others.",                                dimension:"E", facet:2, keyed:"positive"},
+  {id:39,  text:"Wait for others to lead the way.",                   dimension:"E", facet:2, keyed:"negative"},
+  {id:40,  text:"Hold back my opinions.",                             dimension:"E", facet:2, keyed:"negative"},
+  {id:41,  text:"Am always busy.",                                    dimension:"E", facet:3, keyed:"positive"},
+  {id:42,  text:"Am always on the go.",                               dimension:"E", facet:3, keyed:"positive"},
+  {id:43,  text:"Like to take things easy.",                          dimension:"E", facet:3, keyed:"negative"},
+  {id:44,  text:"Like a leisurely pace.",                             dimension:"E", facet:3, keyed:"negative"},
+  {id:45,  text:"Radiate joy.",                                       dimension:"E", facet:4, keyed:"positive"},
+  {id:46,  text:"Express childlike joy.",                             dimension:"E", facet:4, keyed:"positive"},
+  {id:47,  text:"Am seldom amused.",                                  dimension:"E", facet:4, keyed:"negative"},
+  {id:48,  text:"Am not easily amused.",                              dimension:"E", facet:4, keyed:"negative"},
+
+  {id:49,  text:"Worry about things.",                                dimension:"N", facet:1, keyed:"positive"},
+  {id:50,  text:"Fear for the worst.",                                dimension:"N", facet:1, keyed:"positive"},
+  {id:51,  text:"Am not easily disturbed by events.",                 dimension:"N", facet:1, keyed:"negative"},
+  {id:52,  text:"Remain calm under pressure.",                        dimension:"N", facet:1, keyed:"negative"},
+  {id:53,  text:"Get angry easily.",                                  dimension:"N", facet:2, keyed:"positive"},
+  {id:54,  text:"Lose my temper.",                                    dimension:"N", facet:2, keyed:"positive"},
+  {id:55,  text:"Rarely get irritated.",                              dimension:"N", facet:2, keyed:"negative"},
+  {id:56,  text:"Seldom lose my temper.",                             dimension:"N", facet:2, keyed:"negative"},
+  {id:57,  text:"Often feel blue.",                                   dimension:"N", facet:3, keyed:"positive"},
+  {id:58,  text:"Dislike myself.",                                    dimension:"N", facet:3, keyed:"positive"},
+  {id:59,  text:"Feel comfortable with myself.",                      dimension:"N", facet:3, keyed:"negative"},
+  {id:60,  text:"Am very pleased with myself.",                       dimension:"N", facet:3, keyed:"negative"},
+  {id:61,  text:"Feel overwhelmed by events.",                        dimension:"N", facet:4, keyed:"positive"},
+  {id:62,  text:"Become overwhelmed by events.",                      dimension:"N", facet:4, keyed:"positive"},
+  {id:63,  text:"Feel that I'm unable to deal with things.",          dimension:"N", facet:4, keyed:"negative"},
+  {id:64,  text:"Know how to cope with distress.",                    dimension:"N", facet:4, keyed:"negative"},
+
+  {id:65,  text:"Trust others.",                                      dimension:"A", facet:1, keyed:"positive"},
+  {id:66,  text:"Believe that people are basically moral.",           dimension:"A", facet:1, keyed:"positive"},
+  {id:67,  text:"Distrust people.",                                   dimension:"A", facet:1, keyed:"negative"},
+  {id:68,  text:"Suspect hidden motives in others.",                  dimension:"A", facet:1, keyed:"negative"},
+  {id:69,  text:"Love to help others.",                               dimension:"A", facet:2, keyed:"positive"},
+  {id:70,  text:"Am concerned about others.",                         dimension:"A", facet:2, keyed:"positive"},
+  {id:71,  text:"Look down on any weakness.",                        dimension:"A", facet:2, keyed:"negative"},
+  {id:72,  text:"Am indifferent to the feelings of others.",          dimension:"A", facet:2, keyed:"negative"},
+  {id:73,  text:"Am easy to satisfy.",                                dimension:"A", facet:3, keyed:"positive"},
+  {id:74,  text:"Can't say no to a dollar request.",                  dimension:"A", facet:3, keyed:"positive"},
+  {id:75,  text:"Have a sharp tongue.",                               dimension:"A", facet:3, keyed:"negative"},
+  {id:76,  text:"Contradict others.",                                 dimension:"A", facet:3, keyed:"negative"},
+  {id:77,  text:"Sympathize with the homeless.",                      dimension:"A", facet:4, keyed:"positive"},
+  {id:78,  text:"Feel sympathy for those who are worse off.",        dimension:"A", facet:4, keyed:"positive"},
+  {id:79,  text:"Believe that the poor deserve to be poor.",          dimension:"A", facet:4, keyed:"negative"},
+  {id:80,  text:"Do not feel pity for the losing side.",              dimension:"A", facet:4, keyed:"negative"},
+
+  {id:81,  text:"Would not pretend to like someone for favors.",      dimension:"H", facet:1, keyed:"positive"},
+  {id:82,  text:"Find it easy to resist using flattery to get ahead.",dimension:"H", facet:1, keyed:"positive"},
+  {id:83,  text:"Act much nicer than usual to get what I want.",      dimension:"H", facet:1, keyed:"negative"},
+  {id:84,  text:"Pretend to like people to get them to do favors.",   dimension:"H", facet:1, keyed:"negative"},
+  {id:85,  text:"I refuse to take advantage of others.",              dimension:"H", facet:2, keyed:"positive"},
+  {id:86,  text:"Would never accept a bribe.",                        dimension:"H", facet:2, keyed:"positive"},
+  {id:87,  text:"Would tempt someone to cheat if safe.",              dimension:"H", facet:2, keyed:"negative"},
+  {id:88,  text:"Cheat if I can do so without being caught.",         dimension:"H", facet:2, keyed:"negative"},
+  {id:89,  text:"Am not deeply interested in money.",                 dimension:"H", facet:3, keyed:"positive"},
+  {id:90,  text:"Would not care about living in luxury.",             dimension:"H", facet:3, keyed:"positive"},
+  {id:91,  text:"Would like to be a powerful person.",                dimension:"H", facet:3, keyed:"negative"},
+  {id:92,  text:"Wish to have a lot of money.",                       dimension:"H", facet:3, keyed:"negative"},
+  {id:93,  text:"See myself as an ordinary person.",                  dimension:"H", facet:4, keyed:"positive"},
+  {id:94,  text:"Am no better than anyone else.",                     dimension:"H", facet:4, keyed:"positive"},
+  {id:95,  text:"Think highly of myself.",                            dimension:"H", facet:4, keyed:"negative"},
+  {id:96,  text:"Believe that I am an extraordinary person.",         dimension:"H", facet:4, keyed:"negative"},
+
+  {id:97,  text:"Always admit when I make a mistake.",                dimension:"V", facet:1, keyed:"positive"},
+  {id:98,  text:"Have never told a lie in my life.",                  dimension:"V", facet:1, keyed:"positive"},
+  {id:99,  text:"Have sometimes taken advantage of someone.",         dimension:"V", facet:1, keyed:"negative"},
+  {id:100, text:"Sometimes gossip about other people.",               dimension:"V", facet:1, keyed:"negative"}
+];
+
+const DOMAIN_ORDER = [
+  {key:'O',group:'b5'},{key:'C',group:'b5'},{key:'E',group:'b5'},
+  {key:'N',group:'b5'},{key:'A',group:'b5'},{key:'H',group:'hexaco'}
+];
+
+// ── DESCRIPTIONS MAPPED ONTO DIVERGING SPECTRUMS ──────────────────────────────
+const DESC = {
+  en:{
+    N:{low:"You tend to be emotionally stable and calm under pressure. At work, you typically manage stress without being derailed, maintaining steady performance even in demanding conditions.",moderate:"You experience a fairly typical range of emotional reactions. Most workplace pressures don't overwhelm you, though high-stakes situations may occasionally heighten your stress response.",high:"You experience emotions intensely and may find stressful situations more taxing than others. Awareness of your triggers can help you build routines that sustain your performance."},
+    E:{low:"You're energised by solitary work and prefer depth over breadth in social interactions. You likely do your best thinking independently and may find large social settings draining.",moderate:"You move comfortably between collaborative and independent work. You can be socially engaging when it matters without needing constant social stimulation.",high:"You gain energy from people and thrive in collaborative, high-contact environments. You're likely seen as engaging and expressive, and may find prolonged solo work demotivating."},
+    O:{low:"You prefer practical, proven approaches over abstract or experimental ones. Your work style leans toward execution and reliability rather than novelty.",moderate:"You're open to new ideas when they have clear practical value. You balance creative exploration with a preference for workable, grounded solutions.",high:"You're highly curious and drawn to ideas, new perspectives, and creative approaches. You're most engaged in roles that allow intellectual exploration and experimentation."},
+    A:{low:"You're direct, competitive, and comfortable in conflict. You advocate firmly for your positions and may prioritise results over harmony.",moderate:"You balance assertiveness with cooperation. You can hold your ground when needed while remaining genuinely collaborative when interests align.",high:"You're cooperative, trusting, and oriented toward harmony. You tend to prioritise relationships and collective wellbeing, which makes you an effective collaborator and team member."},
+    C:{low:"You work flexibly and adaptively, sometimes at the expense of follow-through on detail. You're likely energised by variety and may find rigid processes constraining.",moderate:"You bring a reasonable degree of organisation and follow-through to your work. You can plan when needed but aren't rigid about structure.",high:"You're highly organised, disciplined, and thorough. You set high standards for yourself, plan carefully, and follow through reliably — making you a strong performer in execution-focused roles."},
+    H:{low:"You operate with a high degree of business pragmatism. You explore corporate strategy fluidly and handle negotiations comfortably without feeling bounded by traditional constraints.",moderate:"You generally operate with standard collaborative trust but remain strategically flexible in how you handle corporate matrix relationships or competitive landscapes.",high:"You operate with strong personal integrity, avoid manipulation, and have little interest in status or luxury for their own sake. Others are likely to trust you completely."}
+  },
+  it:{
+    N:{low:"Tendi a essere emotivamente stabile e calmo sotto pressione. Al lavoro, gestisci generalmente lo stress senza esserne sopraffatto, mantenendo prestazioni costanti anche in condizioni impegnative.",moderate:"Hai una gamma di reazioni emotive abbastanza tipica. La maggior parte delle pressioni lavorative non ti travolge, anche se le situazioni ad alto rischio possono occasionalmente intensificare la tua risposta allo stress.",high:"Vivi le emozioni intensamente e potresti trovare le situazioni stressanti più faticose di altri. La consapevolezza dei tuoi trigger può aiutarti a costruire routine che sostengano le tue prestazioni."},
+    E:{low:"Sei energizzato dal lavoro solitario e preferisci la profondità alla vastità nelle interazioni sociali. Probabilmente pensi meglio in modo indipendente e potresti trovare i grandi ambienti sociali estenuanti.",moderate:"Ti muovi comodamente tra il lavoro collaborativo e quello indipendente. Puoi essere socialmente coinvolgente quando è importante senza aver bisogno di una costante stimolazione sociale.",high:"Trai energia dalle persone e prosperi in ambienti collaborativi e ad alto contatto. Sei probabilmente visto come coinvolgente ed espressivo, e potresti trovare il lavoro solitario prolungato demotivante."},
+    O:{low:"Preferisci approcci pratici e collaudati rispetto a quelli astratti o sperimentali. Il tuo stile di lavoro tende all'esecuzione e all'affidabilità piuttosto che alla novità.",moderate:"Sei aperto alle nuove idee quando hanno un chiaro valore pratico. Bilanci l'esplorazione creativa con la preferenza per soluzioni concrete e funzionanti.",high:"Sei molto curioso e attratto dalle idee, da nuove prospettive e approcci creativi. Sei più coinvolto nei ruoli che permettono l'esplorazione intellettuale e la sperimentazione."},
+    A:{low:"Sei diretto, competitivo e a tuo agio nei conflitti. Difendi fermamente le tue posizioni e potresti dare priorità ai risultati rispetto all'armonia.",moderate:"Bilanci l'assertività con la cooperazione. Puoi mantenere la tua posizione quando necessario rimanendo genuinamente collaborativo quando gli interessi si allineano.",high:"Sei cooperativo, fiducioso e orientato all'armonia. Tendi a dare priorità alle relazioni e al benessere collettivo, il che ti rende un collaboratore e membro del team efficace."},
+    C:{low:"Lavori in modo flessibile e adattivo, a volte a scapito del follow-through sui dettagli. Sei probabilmente energizzato dalla varietà e potresti trovare i processi rigidi limitanti.",moderate:"Porti un ragionevole grado di organizzazione e follow-through al tuo lavoro. Puoi pianificare quando necessario ma non sei rigido riguardo alla struttura.",high:"Sei molto organizzato, disciplinato e meticoloso. Ti poni standard elevati, pianifichi con cura e porti a termine i compiti in modo affidabile — rendendoti un forte performer nei ruoli orientati all'esecuzione."},
+    H:{low:"Operi con un alto grado di pragmatismo aziendale. Esplori la strategia aziendale in modo fluido e gestisci le trattative comodamente senza sentirti vincolato da vincoli tradizionali.",moderate:"In genere operi con una fiducia collaborativa standard, ma rimani strategicamente flessibile nel gestire le relazioni all'interno della matrice aziendale.",high:"Operi con una forte integrità personale, eviti la manipolazione e hai poco interesse per lo status o il lusso in sé. Gli altri probabilmente si fideranno completamente di te."}
+  }
+};
+
+// ── NARRATIVE SYNTHESIS GENERATOR ENGINE ─────────────────────────────────────
+function generateWorkStyle(results, lang) {
+  const get = k => results[k]?.score ?? 50;
+  const band = v => v < 40 ? 'low' : v <= 60 ? 'moderate' : 'high';
+
+  const T = {
+    en:{
+      c:{high:"You're a disciplined, methodical worker who plans carefully and holds yourself to high standards — colleagues can rely on you to follow through on commitments and deliver accurate work. ",low:"You tend to work adaptively, preferring flexibility over rigid structure. You're at your best in roles that value speed and initiative over thoroughness. ",mid:"You balance structure with adaptability — organised enough to stay on track but flexible enough to adjust when circumstances change. "},
+      e:{high:"You're energised by people and collaboration, and you naturally step into visible roles — facilitating discussions and driving group dynamics forward. ",low:"You do your best work in focused, lower-stimulation environments, and you tend to build a small number of deep working relationships. ",mid:"You're comfortable in both collaborative and independent modes, adjusting your social energy to what the situation demands. "},
+      o:{high:"Intellectually curious and drawn to novel ideas, you're most engaged when your work involves learning, creative problem-solving, or exploring unconventional approaches. ",low:"You're pragmatic and prefer tested methods over speculation — you trust what works, and you're most effective in concrete, applied domains. ",mid:"You're receptive to new ideas when they have clear practical value, combining openness to innovation with a grounding in what actually works. "},
+      hha:"Your structural integrity and cooperative instincts make you a trusted and reliable colleague — people know where they stand with you.",
+      lla:"You're direct, competitive, and comfortable with risk boundaries — qualities that suit high-stakes environments where assertiveness is required.",
+      emo:"When under sustained pressure you benefit from strong working relationships and clear fallback paths — your emotional responsiveness makes you highly attuned to subtle situational shifts.",
+      sta:"You stay naturally composed and self-sufficient under workload pressures, serving as a stabilizing presence when things get difficult.",
+      bal:"You bring a balanced mix of candour and cooperation to your relationships at work, remaining firm but genuinely invested in collective outcomes."
+    },
+    it:{
+      c:{high:"Sei un lavoratore disciplinato e metodico che pianifica con cura e si impone standard elevati — i colleghi possono contare su di te per mantenere gli impegni e consegnare lavoro accurato. ",low:"Tendi a lavorare in modo adattivo, preferendo la flessibilità alla struttura rigida. Dai il meglio nei ruoli che valorizzano la velocità rispetto alla completezza. ",mid:"Bilanci struttura e adattabilità — abbastanza organizzato da restare in carreggiata ma abbastanza flessibile da adattarti quando le circostanze cambiano. "},
+      e:{high:"Sei energizzato dalle persone e dalla collaborazione, e ti inserisci naturalmente in ruoli visibili — facilitando discussioni e spingendo in avanti le dinamiche di gruppo. ",low:"Dai il meglio in ambienti focalizzati e a bassa stimolazione, e tendi a costruire un numero ridotto di relazioni di lavoro profonde. ",mid:"Ti trovi a tuo agio sia nella modalità collaborativa che in quella indipendente, adattando la tua energia sociale a ciò che la situazione richiede. "},
+      o:{high:"Intellectually curioso e attratto da idee nuove, sei più coinvolto quando il tuo lavoro implica apprendimento, risoluzione creativa dei problemi o esplorazione di approcci non convenzionali. ",low:"Sei pragmatico e preferisci metodi collaudati alla speculazione — ti fidi di ciò che funziona e sei più efficace nei domini concreti e applicati. ",mid:"Sei ricettivo alle nuove idee quando hanno un chiaro valore pratico, combinando apertura all'innovazione con un radicamento in ciò che funziona davvero. "},
+      hha:"La tua integrità e i tuoi istinti cooperativi ti rendono un collega di fiducia e con cui è facile lavorare — le persone apprezzano la tua coerenza.",
+      lla:"Sei diretto, competitivo e a tuo agio con i confini di rischio — qualità adatte ad ambienti ad alto rischio in cui è richiesta assertività.",
+      emo:"Sotto pressione sostenuta benefici di relazioni di lavoro solide e di piani di ripiego chiari — la tua reattività ti rende altamente sintonizzato sui cambiamenti situazionali sottili.",
+      sta:"Resta composto e autosufficiente sotto la pressione del carico di lavoro, offrendo una presenza stabilizzante quando le cose si fanno difficili.",
+      bal:"Porti un mix equilibrato di franchezza e cooperazione nelle tue relazioni lavorative — fermo quando necessario, ma investito nei risultati collettivi."
+    }
+  };
+  const t = T[lang];
+  let s = t.c[band(get('C'))] + t.e[band(get('E'))] + t.o[band(get('O'))];
+  if (band(get('H'))==='high' && band(get('A'))==='high') s += t.hha;
+  else if (band(get('H'))==='low' && band(get('A'))==='low') s += t.lla;
+  else if (band(get('N'))==='high') s += t.emo;
+  else if (band(get('N'))==='low') s += t.sta;
+  else s += t.bal;
+  return s;
+}
+
+// ── ASSESSMENT MOTOR ENGINE CONTROLLERS ──────────────────────────────────────
+let allQuestions = [], responses = {}, currentPage = 0;
+
+function init() {
+  allQuestions = [...MASTER_QUESTIONS];
+  updateUIText();
+  showScreen('welcome-screen');
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function shuffleArray(arr) {
+  // Fisher-Yates unbiased shuffle
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function startAssessment() {
+  assessmentStarted = true; currentPage = 0; responses = {};
+  // Separate validation items (V) so they stay at the end — they act as
+  // response-validity anchors and must not be interleaved with scored items.
+  const scored = MASTER_QUESTIONS.filter(q => q.dimension !== 'V');
+  const validation = MASTER_QUESTIONS.filter(q => q.dimension === 'V');
+  allQuestions = [...shuffleArray(scored), ...shuffleArray(validation)];
+  showScreen('questions-screen'); renderPage();
+}
+
+function renderPage() {
+  const L = UI[currentLang];
+  const start = currentPage * PAGE_SIZE;
+  const end = Math.min(start + PAGE_SIZE, allQuestions.length);
+  const pageQs = allQuestions.slice(start, end);
+  const isMatrix = pageQs[0].dimension === 'H' || pageQs[0].dimension === 'V';
+  const isLast = end >= allQuestions.length;
+
+  document.getElementById('progress-fill').style.width = (Object.keys(responses).length/100*100)+'%';
+  document.getElementById('progress-label').textContent = L.progressLabel(start+1, 100);
+
+  const labels = isMatrix ? L.hexScale : L.b5Scale;
+  const inner = document.getElementById('questions-inner');
+  inner.innerHTML = '';
+
+  pageQs.forEach((q, i) => {
+    const sequentialNum = start + i + 1;
+    const block = document.createElement('div');
+    block.className = 'question-block fade-in';
+    const qnum = document.createElement('div'); qnum.className='question-num'; qnum.textContent=`${sequentialNum}.`;
+    const qtxt = document.createElement('div'); qtxt.className='question-text'; qtxt.textContent = getQuestionText(q);
+    const row = document.createElement('div'); row.className='response-row';
+    for (let v=1; v<=5; v++) {
+      const btn = document.createElement('button');
+      btn.className = 'resp-btn' + (responses[q.id]===v ? ' selected' : '');
+      btn.innerHTML = `<span class="resp-val">${v}</span>${labels[v-1]}`;
+      btn.onclick = () => { 
+        responses[q.id]=v; 
+        row.querySelectorAll('.resp-btn').forEach((b,i)=>b.classList.toggle('selected',i+1===v)); 
+        document.getElementById('progress-fill').style.width=(Object.keys(responses).length/100*100)+'%'; 
+        checkPageComplete(pageQs); 
+      };
+      row.appendChild(btn);
+    }
+    block.appendChild(qnum); block.appendChild(qtxt); block.appendChild(row);
+    inner.appendChild(block);
+  });
+
+  document.getElementById('next-btn').textContent = isLast ? L.seeResults : L.nextBtn;
+  
+  const backBtn = document.getElementById('back-btn');
+  if(currentPage === 0) {
+    backBtn.classList.add('hidden');
+  } else {
+    backBtn.classList.remove('hidden');
+  }
+  document.getElementById('back-btn-label').textContent = L.backBtn;
+  checkPageComplete(pageQs);
+}
+
+function checkPageComplete(pageQs) {
+  document.getElementById('next-btn').disabled = !pageQs.every(q=>responses[q.id]!==undefined);
+}
+
+function nextPage() {
+  if ((currentPage+1) >= Math.ceil(allQuestions.length/PAGE_SIZE)) { computeResults(); return; }
+  currentPage++; window.scrollTo(0,0); renderPage();
+}
+
+function prevPage() {
+  if (currentPage === 0) { showScreen('welcome-screen'); assessmentStarted = false; return; }
+  currentPage--; window.scrollTo(0,0); renderPage();
+}
+
+function retake() { assessmentStarted=false; responses={}; currentPage=0; showScreen('welcome-screen'); }
+function reverseScore(v){return 6-v;}
+function toPercent(mean){return Math.round((mean-1)/4*100);}
+
+// ── OPTIMIZED BIPOLAR COMPUTATION ENGINE ─────────────────────────────────────
+function computeResults() {
+  const facetScores = {};
+  const domainScores = {};
+
+  allQuestions.forEach(q => {
+    if (q.dimension === "V") return; 
+
+    const rawValue = responses[q.id];
+    const computedScore = q.keyed === 'negative' ? reverseScore(rawValue) : rawValue;
+
+    if (!domainScores[q.dimension]) domainScores[q.dimension] = [];
+    domainScores[q.dimension].push(computedScore);
+
+    const fk = `${q.dimension}_${q.facet}`;
+    if (!facetScores[fk]) facetScores[fk] = { dim: q.dimension, facet: q.facet, vals: [] };
+    facetScores[fk].vals.push(computedScore);
+  });
+
+  const finalResults = {};
+  Object.keys(domainScores).forEach(dk => {
+    const v = domainScores[dk];
+    finalResults[dk] = {
+      score: toPercent(v.reduce((a,b)=>a+b,0)/v.length),
+      facets: {}
+    };
+  });
+
+  Object.keys(facetScores).forEach(fk => {
+    const { dim, facet, vals } = facetScores[fk];
+    if (finalResults[dim]) {
+      finalResults[dim].facets[facet] = toPercent(vals.reduce((a,b)=>a+b,0)/vals.length);
+    }
+  });
+
+  showResults(finalResults);
+}
+
+// ── BIPOLAR SCREEN VIEW RENDERING LOGIC ──────────────────────────────────────
+function showResults(results) {
+  assessmentStarted = false;
+  window._lastResults = results; 
+  showScreen('results-screen');
+  window.scrollTo(0,0);
+  const L = UI[currentLang];
+
+  const masterContainer = document.getElementById('master-bipolar-grid');
+  masterContainer.innerHTML = '';
+  
+  const sortedDomains = [...DOMAIN_ORDER].filter(d => results[d.key]).sort((a,b) => results[b.key].score - results[a.key].score);
+  
+  sortedDomains.forEach(d => {
+    const score = results[d.key].score;
+    const polarLabels = L.polarities[d.key];
+    const isB5 = d.group === 'b5';
+    
+    let leftPos = "50%", widthVal = "0%";
+    if (score >= 50) {
+      widthVal = `${score - 50}%`;
+    } else {
+      leftPos = `${score}%`;
+      widthVal = `${50 - score}%`;
+    }
+    
+    const row = document.createElement('div');
+    row.className = `master-row ${isB5 ? 'row-b5' : 'row-hex'}`;
+    
+    const leftActive = score < 50 ? (isB5 ? 'active-b5' : 'active-hex') : '';
+    const rightActive = score >= 50 ? (isB5 ? 'active-b5' : 'active-hex') : '';
+    
+    row.innerHTML = `
+      <span class="master-label left ${leftActive}">${polarLabels.left}</span>
+      <div class="master-track-container">
+        <div class="master-midline"></div>
+        <div class="master-track"></div>
+        <div class="master-fill" style="left: ${leftPos}; width: ${widthVal};"></div>
+        <div class="master-dot" style="left: ${score}%;"></div>
+      </div>
+      <span class="master-label right ${rightActive}">${polarLabels.right} (${score})</span>
+    `;
+    masterContainer.appendChild(row);
+  });
+
+  document.getElementById('work-style-text').textContent = generateWorkStyle(results, currentLang);
+
+  const cardsEl = document.getElementById('domain-cards'); 
+  cardsEl.innerHTML = '';
+  let lastGroup = null;
+
+  DOMAIN_ORDER.forEach(d => {
+    const r = results[d.key]; if(!r) return;
+    const isB5 = d.group === 'b5';
+    
+    if (d.group !== lastGroup) {
+      const divider = document.createElement('div');
+      divider.className = 'instrument-header-divider';
+      divider.textContent = isB5 ? L.b5InstrumentBadge : L.hexInstrumentBadge;
+      cardsEl.appendChild(divider);
+      lastGroup = d.group;
+    }
+
+    const polarLabels = L.polarities[d.key];
+    const insights = L.insights[d.key];
+    const bandKey = r.score < 40 ? 'low' : r.score <= 60 ? 'moderate' : 'high';
+    const desc = DESC[currentLang][d.key]?.[bandKey] || '';
+    
+    let leftPos = "50%", widthVal = "0%";
+    if (r.score >= 50) {
+      widthVal = `${r.score - 50}%`;
+    } else {
+      leftPos = `${r.score}%`;
+      widthVal = `${50 - r.score}%`;
+    }
+
+    const card = document.createElement('div'); 
+    card.className = `bipolar-card ${isB5 ? 'b5-theme' : 'hex-theme'} fade-in`;
+    
+    card.innerHTML = `
+      <div class="bp-header">
+        <span class="bp-trait-left ${r.score < 50 ? 'active-side' : ''}">${polarLabels.left}</span>
+        <span class="bp-trait-right ${r.score >= 50 ? 'active-side' : ''}">${polarLabels.right}</span>
+      </div>
+      <div class="bp-track-wrapper">
+        <div class="bp-center-line"></div>
+        <div class="bp-track"></div>
+        <div class="bp-fill" style="left: ${leftPos}; width: ${widthVal};"></div>
+        <div class="bp-badge" style="left: ${r.score}%;">${r.score}</div>
+      </div>
+      <p style="font-size: 13.5px; line-height: 1.6; color: var(--text-muted); font-weight: 300; margin-bottom: 16px;">${desc}</p>
+      
+      <div class="bp-insight-grid">
+        <div class="insight-block">
+          <div class="insight-title insight-title-grow">${L.assetLbl}</div>
+          ${insights.asset}
+        </div>
+        <div class="insight-block">
+          <div class="insight-title insight-title-warn">${L.frictionLbl}</div>
+          ${insights.friction}
+        </div>
+      </div>
+      <div class="growth-experiment-box">
+        <div class="experiment-lbl">${L.experimentLbl}</div>
+        ${insights.experiment}
+      </div>
+    `;
+
+    const toggle = document.createElement('div'); 
+    toggle.className = 'facets-toggle';
+    toggle.innerHTML = `${L.facetsBtn} <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 4l4 4 4-4" stroke="#7a7660" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+    
+    const panel = document.createElement('div'); 
+    panel.className = 'facets-panel';
+    
+    const facetNames = L.facetLabels[d.key] || [];
+    const facetScores = Object.values(r.facets);
+    
+    facetNames.forEach((name, i) => {
+      const score = facetScores[i] ?? 50;
+      const fr = document.createElement('div'); 
+      fr.className = 'facet-row';
+      fr.innerHTML = `<div class="facet-label-row"><span>${name}</span><span class="facet-score-label">${score}</span></div><div class="facet-track"><div class="facet-fill" style="width:${score}%"></div></div>`;
+      panel.appendChild(fr);
+    });
+    
+    toggle.onclick = () => { 
+      panel.classList.toggle('open'); 
+      toggle.classList.toggle('open'); 
+    };
+    
+    card.appendChild(toggle); 
+    card.appendChild(panel);
+    cardsEl.appendChild(card);
+  });
+}
+
+// ── RAW PDF SYSTEM EXPORT MODULE PROTRACTED COMPATIBLE FOR ALL CHANGES ────────
+async function downloadPDF() {
+  const L = UI[currentLang];
+  const btn = document.getElementById('pdf-btn');
+  const btnLabel = document.getElementById('pdf-btn-label');
+  btn.disabled = true;
+  btnLabel.textContent = L.pdfGenerating;
+
+  try {
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pageW = 210, pageH = 297, margin = 14;
+    const contentW = pageW - margin * 2;
+    let y = margin;
+
+    const olive = [99, 107, 47];
+    const cream = [255, 252, 229];
+    const cardBg = [245, 240, 216];
+    const textDark = [42, 42, 30];
+    const textMuted = [122, 118, 96];
+
+    const checkY = (needed) => { if (y + needed > pageH - margin) { pdf.addPage(); y = margin; } };
+
+    pdf.setFillColor(...olive);
+    pdf.rect(0, 0, pageW, 38, 'F');
+    pdf.setTextColor(...cream);
+    pdf.setFontSize(8); pdf.setFont('helvetica','normal');
+    pdf.text(currentLang === 'it' ? 'METIS · VALUTAZIONE DELLA PERSONALITÀ' : 'METIS · PERSONALITY ASSESSMENT', pageW/2, 13, {align:'center'});
+    pdf.setFontSize(18); pdf.setFont('helvetica','bold');
+    pdf.text(currentLang === 'it' ? 'Il tuo profilo di personalità' : 'Your personality profile', pageW/2, 26, {align:'center'});
+    
+    y = 48;
+    pdf.setFontSize(12); pdf.setFont('helvetica','bold'); pdf.setTextColor(...olive);
+    pdf.text(currentLang==='it' ? 'Panoramica delle Dimensioni' : 'Overview Metrics Breakdown', margin, y); y += 8;
+
+    DOMAIN_ORDER.forEach(d => {
+      if (!window._lastResults || !window._lastResults[d.key]) return;
+      const r = window._lastResults[d.key];
+
+      checkY(28);
+      pdf.setFillColor(...cardBg);
+      pdf.roundedRect(margin, y, contentW, 16, 2, 2, 'F');
+      pdf.setFontSize(9.5); pdf.setFont('helvetica','bold'); pdf.setTextColor(...textDark);
+      pdf.text(L.domainLabels[d.key], margin + 4, y + 6);
+      pdf.setFontSize(12); pdf.setFont('helvetica','bold'); pdf.setTextColor(...olive);
+      pdf.text(`${r.score} %`, pageW - margin - 4, y + 7, {align:'right'});
+
+      const barX = margin + 4, barY = y + 10, barW = contentW - 8;
+      pdf.setFillColor(220, 216, 196); pdf.rect(barX, barY, barW, 2, 'F');
+      pdf.setFillColor(...olive); pdf.rect(barX, barY, barW * r.score / 100, 2, 'F');
+      y += 20;
+    });
+
+    const totalPages = pdf.internal.getNumberOfPages();
+    for (let p = 1; p <= totalPages; p++) {
+      pdf.setPage(p);
+      pdf.setFontSize(7); pdf.setFont('helvetica','normal'); pdf.setTextColor(...textMuted);
+      pdf.text('Metis Personality Assessment Workspace Layout Engine', margin, pageH - 8);
+    }
+
+    pdf.save('metis-personality-report.pdf');
+  } catch(e) {
+    console.error('PDF generation error context:', e);
+    alert('PDF printing fallback execution issue.');
+  } finally {
+    btn.disabled = false;
+    btnLabel.textContent = UI[currentLang].pdfBtn;
+  }
+}
+
+// ── ITALIAN QUESTION TRANSLATIONS ────────────────────────────────────────────
+const Q_IT = {
+  1:"Ho una vivida immaginazione.",2:"Mi piace sognare ad occhi aperti.",3:"Raramente sogno ad occhi aperti.",
+  4:"Non ho una buona immaginazione.",5:"Credo nell'importanza dell'arte.",6:"Vedo la bellezza in cose che altri potrebbero non notare.",
+  7:"Non mi piace la poesia.",8:"Non amo visitare i musei d'arte.",9:"Riesco a gestire molte informazioni.",
+  10:"Adoro leggere materiale impegnativo.",11:"Non sono interessato alle idee astratte.",12:"Ho difficoltà a capire idee astratte.",
+  13:"Preferisco la varietà alla routine.",14:"Sono interessato a molte cose diverse.",15:"Preferisco attenermi a ciò che conosco.",
+  16:"Non mi piacciono i cambiamenti.",17:"Mi piace l'ordine.",18:"Mi piace mettere in ordine.",
+  19:"Lascio le mie cose in giro.",20:"Lascio il disordine nella mia stanza.",21:"Mantengo le mie promesse.",
+  22:"Dico la verità.",23:"Infranzo le regole.",24:"Mi vendico delle persone.",
+  25:"Vado dritto all'obiettivo.",26:"Lavoro sodo.",27:"Faccio solo il minimo per cavarmela.",
+  28:"Dedico poca energia al mio lavoro.",29:"Mi metto subito al lavoro.",30:"Sono sempre preparato.",
+  31:"Faccio fatica a mettermi al lavoro.",32:"Rimando le decisioni.",33:"Faccio amicizia facilmente.",
+  34:"Mi sento a mio agio con le persone.",35:"Ho poco da dire.",36:"Rimango in disparte.",
+  37:"Prendo il controllo.",38:"Cerco di guidare gli altri.",39:"Aspetto che siano gli altri a guidare.",
+  40:"Tengo per me le mie opinioni.",41:"Sono sempre indaffarato.",42:"Sono sempre in movimento.",
+  43:"Mi piace prendermi le cose con calma.",44:"Preferisco un ritmo tranquillo.",45:"Irradio gioia.",
+  46:"Esprimo gioia spontanea.",47:"Mi diverto raramente.",48:"Non mi diverto facilmente.",
+  49:"Mi preoccupo per le cose.",50:"Temo sempre il peggio.",51:"Non mi turbo facilmente per gli eventi.",
+  52:"Resto calmo sotto pressione.",53:"Mi arrabbio facilmente.",54:"Perdo le staffe.",
+  55:"Mi irrito raramente.",56:"Raramente perdo la pazienza.",57:"Mi sento spesso giù di morale.",
+  58:"Non mi piaccio.",59:"Mi sento a mio agio con me stesso.",60:"Sono molto soddisfatto di me stesso.",
+  61:"Mi sento sopraffatto dagli eventi.",62:"Gli eventi mi travolgono.",63:"Sento di non riuscire a gestire le cose.",
+  64:"So come affrontare il disagio.",65:"Mi fido degli altri.",66:"Credo che le persone siano fondamentalmente morali.",
+  67:"Non mi fido delle persone.",68:"Sospetto secondi fini negli altri.",69:"Adoro aiutare gli altri.",
+  70:"Mi preoccupo per gli altri.",71:"Guardo dall'alto in basso qualsiasi debolezza.",72:"Sono indifferente ai sentimenti altrui.",
+  73:"Sono facile da accontentare.",74:"Fatico a dire no a una richiesta.",75:"Ho una lingua tagliente.",
+  76:"Contraddico gli altri.",77:"Ho compassione per i senzatetto.",78:"Mi identifico con chi sta peggio di me.",
+  79:"Credo che i poveri meritino di essere poveri.",80:"Non provo pietà per chi perde.",
+  81:"Non fingerei di apprezzare qualcuno per ottenere favori.",82:"Riesco facilmente a resistere all'adulazione per farmi strada.",
+  83:"Mi comporto in modo più gentile del solito per ottenere ciò che voglio.",84:"Fingo di apprezzare le persone per farmi fare favori.",
+  85:"Rifiuto di approfittarmi degli altri.",86:"Non accetterei mai una bustarella.",
+  87:"Indurrei qualcuno a barare se fosse sicuro.",88:"Baro se posso farlo senza essere scoperto.",
+  89:"Non sono particolarmente interessato al denaro.",90:"Non mi importerebbe vivere nel lusso.",
+  91:"Vorrei essere una persona potente.",92:"Desidero avere molti soldi.",93:"Mi vedo come una persona comune.",
+  94:"Non sono migliore di nessun altro.",95:"Ho un'alta considerazione di me stesso.",96:"Credo di essere una persona straordinaria.",
+  97:"Ammetto sempre quando faccio un errore.",98:"Non ho mai detto una bugia in vita mia.",
+  99:"A volte ho approfittato di qualcuno.",100:"A volte spettegolo sulle altre persone."
+};
+
+// ── UI TEXT UPDATE ENGINE ─────────────────────────────────────────────────────
+function updateUIText() {
+  const L = UI[currentLang];
+  // Welcome screen
+  const ew = document.getElementById('welcome-eyebrow'); if(ew) ew.textContent = L.eyebrow;
+  const wt = document.getElementById('welcome-title'); if(wt) wt.textContent = L.title;
+  const ws = document.getElementById('welcome-subtitle'); if(ws) ws.textContent = L.subtitle;
+  const mq = document.getElementById('meta-questions'); if(mq) mq.textContent = L.metaQ;
+  const md = document.getElementById('meta-dimensions'); if(md) md.textContent = L.metaD;
+  const mm = document.getElementById('meta-minutes'); if(mm) mm.textContent = L.metaM;
+  const sb = document.getElementById('start-btn'); if(sb) sb.textContent = L.startBtn;
+  // Results static text
+  const re = document.getElementById('results-eyebrow'); if(re) re.textContent = L.resultsEyebrow;
+  const rt = document.getElementById('results-title'); if(rt) rt.textContent = L.resultsTitle;
+  const ct = document.getElementById('chart-section-title'); if(ct) ct.textContent = L.chartTitle;
+  const cs = document.getElementById('chart-section-sub'); if(cs) cs.textContent = L.chartSub;
+  const bt = document.getElementById('breakdown-title'); if(bt) bt.textContent = L.breakdownTitle;
+  const bs = document.getElementById('breakdown-sub'); if(bs) bs.textContent = L.breakdownSub;
+  const wsl = document.getElementById('ws-label'); if(wsl) wsl.textContent = L.wsLabel;
+  const wsti = document.getElementById('ws-title'); if(wsti) wsti.textContent = L.wsTitle;
+  const rb = document.getElementById('retake-btn'); if(rb) rb.textContent = L.retakeBtn;
+  const pb = document.getElementById('pdf-btn-label'); if(pb) pb.textContent = L.pdfBtn;
+  const lb5 = document.getElementById('legend-b5'); if(lb5) lb5.textContent = L.legendB5;
+  const lhx = document.getElementById('legend-hex'); if(lhx) lhx.textContent = L.legendHex;
+  // Update html lang attribute for accessibility
+  document.documentElement.lang = currentLang;
+}
+
+// ── LANGUAGE SWITCHER ─────────────────────────────────────────────────────────
+function setLang(lang) {
+  if (currentLang === lang) return;
+  currentLang = lang;
+
+  // Update button states
+  document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+  document.getElementById('btn-it').classList.toggle('active', lang === 'it');
+
+  // Update all static UI strings
+  updateUIText();
+
+  // If currently on the questions screen, re-render the page with new language
+  const qScreen = document.getElementById('questions-screen');
+  if (qScreen && qScreen.classList.contains('active') && assessmentStarted) {
+    renderPage();
+  }
+
+  // If currently on the results screen, re-render results
+  if (window._lastResults) {
+    const rScreen = document.getElementById('results-screen');
+    if (rScreen && rScreen.classList.contains('active')) {
+      showResults(window._lastResults);
+    }
+  }
+}
+
+// ── QUESTION TEXT RESOLVER (bilingual) ───────────────────────────────────────
+function getQuestionText(q) {
+  if (currentLang === 'it' && Q_IT[q.id]) return Q_IT[q.id];
+  return q.text;
+}
+
+init();
+</script>
+</body>
+</html>
